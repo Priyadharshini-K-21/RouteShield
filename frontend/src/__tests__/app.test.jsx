@@ -34,6 +34,9 @@ import * as tripsApi from '../api/tripsApi';
 import { TripProvider } from '../context/TripContext';
 import RoutePlannerPage from '../pages/RoutePlannerPage';
 import RouteComparisonPage from '../pages/RouteComparisonPage';
+import DashboardPage from '../pages/DashboardPage';
+import WeatherAnalysisPage from '../pages/WeatherAnalysisPage';
+import TripHistoryPage from '../pages/TripHistoryPage';
 import CheckpointPopup from '../components/CheckpointPopup';
 import ForecastSlider from '../components/ForecastSlider';
 import RouteMap from '../components/RouteMap';
@@ -414,7 +417,8 @@ describe('Frontend Integration & Component QA Suite', () => {
     expect(screen.getByTestId('leaflet-map')).toBeInTheDocument();
     expect(screen.getAllByTestId('pin-marker')).toHaveLength(2); // Origin + Dest
     expect(screen.getAllByTestId('route-polyline').length).toBeGreaterThanOrEqual(3);
-    expect(screen.getAllByTestId('checkpoint-marker')).toHaveLength(1);
+    expect(screen.getAllByTestId('checkpoint-marker')).toHaveLength(2); // Outer glow halo + inner marker
+    expect(screen.getAllByTestId('map-popup')).toHaveLength(3); // Origin, Dest, and 1 checkpoint popup
   });
 
   it('renders TripStateNotice cleanly for loading, error, and empty states', () => {
@@ -441,5 +445,275 @@ describe('Frontend Integration & Component QA Suite', () => {
       </MemoryRouter>
     );
     expect(screen.getByText(/No Trips Evaluated Yet/i)).toBeInTheDocument();
+  });
+
+  it('renders DashboardPage, WeatherAnalysisPage, and TripHistoryPage with dark command-centre components', async () => {
+    vi.spyOn(tripsApi, 'listTripsApi').mockResolvedValue({
+      results: [SAMPLE_BACKEND_RESPONSE],
+    });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <TripProvider>
+          <DashboardPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Active Trip & Routes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Route Alternatives/i)).toBeInTheDocument();
+    expect(screen.getByTestId('tile-layer')).toBeInTheDocument();
+    expect(screen.queryByText(/Dark Map/i)).not.toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountWeather } = render(
+      <MemoryRouter>
+        <TripProvider>
+          <WeatherAnalysisPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+    expect(
+      await screen.findByText(/Corridor Weather & Load-Weight Impact Analysis/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Moderate Rain/i).length).toBeGreaterThanOrEqual(1);
+    unmountWeather();
+
+    render(
+      <MemoryRouter>
+        <TripProvider>
+          <TripHistoryPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/Evaluated Trip History/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 persisted/i)).toBeInTheDocument();
+  });
+
+  it('renders Route Comparison BarChart bars immediately in palette colors before/after hover without white hover cursor border, including zero-value datasets', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 520,
+      height: 320,
+      top: 0,
+      left: 0,
+      bottom: 320,
+      right: 520,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    vi.spyOn(tripsApi, 'listTripsApi').mockResolvedValue({
+      results: [SAMPLE_BACKEND_RESPONSE],
+    });
+
+    const { container, unmount } = render(
+      <MemoryRouter>
+        <TripProvider>
+          <RouteComparisonPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Lexicographic Safety Comparison')).toBeInTheDocument();
+
+    // Bars must render immediately BEFORE any hover interaction in their exact RouteShield fills
+    await waitFor(() => {
+      expect(
+        container.querySelectorAll('.recharts-bar-rectangle path.recharts-rectangle').length
+      ).toBeGreaterThanOrEqual(4);
+    });
+    const barsBeforeHover = container.querySelectorAll('.recharts-bar-rectangle path.recharts-rectangle');
+    const fillsBeforeHover = Array.from(barsBeforeHover).map((el) => el.getAttribute('fill'));
+    expect(fillsBeforeHover).toContain('#9caf88'); // Avg Risk (Sage Green)
+    expect(fillsBeforeHover).toContain('#cc5500'); // High Miles (Burnt Amber)
+    expect(fillsBeforeHover).toContain('#e04f33'); // Severe Miles
+    expect(fillsBeforeHover).toContain('#ff3b30'); // No-Travel Miles
+    expect(fillsBeforeHover).not.toContain('#ffffff');
+    expect(fillsBeforeHover).not.toContain('#fff');
+
+    // All 3 routes appear on X-axis
+    expect(container.textContent).toContain('Route 1');
+    expect(container.textContent).toContain('Route 2');
+    expect(container.textContent).toContain('Route 3');
+
+    // Trigger mouse hover on chart wrapper and ensure no #ccc white cursor border appears
+    const wrapper = container.querySelector('.recharts-wrapper');
+    expect(wrapper).toBeInTheDocument();
+    fireEvent.mouseMove(wrapper, { clientX: 140, clientY: 160 });
+
+    const cursorEl = container.querySelector('.recharts-tooltip-cursor');
+    if (cursorEl) {
+      expect(cursorEl.getAttribute('stroke')).toBe('none');
+      expect(cursorEl.getAttribute('fill')).toBe('rgba(156, 175, 136, 0.08)');
+    }
+
+    // Bars remain visible in their palette fills after hover
+    const barsAfterHover = container.querySelectorAll('.recharts-bar-rectangle path.recharts-rectangle');
+    expect(barsAfterHover.length).toBe(barsBeforeHover.length);
+  });
+
+  it('renders Route Comparison BarChart cleanly for all-zero datasets', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 520,
+      height: 320,
+      top: 0,
+      left: 0,
+      bottom: 320,
+      right: 520,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    const allZeroTrip = {
+      ...SAMPLE_BACKEND_RESPONSE,
+      routes: SAMPLE_BACKEND_RESPONSE.routes.map((r) => ({
+        ...r,
+        severe_risk_miles: 0,
+        high_risk_miles: 0,
+        no_travel_miles: 0,
+        average_risk_score: 0,
+        risk_breakdown_miles: { low: 0, moderate: 0, high: 0, severe: 0, no_travel: 0 },
+      })),
+    };
+    vi.spyOn(tripsApi, 'listTripsApi').mockResolvedValue({ results: [allZeroTrip] });
+
+    const { container } = render(
+      <MemoryRouter>
+        <TripProvider>
+          <RouteComparisonPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Lexicographic Safety Comparison')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        container.querySelector('.recharts-responsive-container')?.innerHTML || ''
+      ).toContain('recharts-cartesian-grid');
+    });
+    expect(container.textContent).toContain('Route 1');
+    expect(container.textContent).toContain('Route 2');
+    expect(container.textContent).toContain('Route 3');
+  });
+
+  it('renders Dashboard Risk Miles Breakdown chart for non-zero and zero-value datasets', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 480,
+      height: 240,
+      top: 0,
+      left: 0,
+      bottom: 240,
+      right: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    vi.spyOn(tripsApi, 'listTripsApi').mockResolvedValue({
+      results: [SAMPLE_BACKEND_RESPONSE],
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <TripProvider>
+          <DashboardPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Risk Miles Breakdown by Route/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        container.querySelectorAll('.recharts-bar-rectangle path.recharts-rectangle').length
+      ).toBeGreaterThanOrEqual(4);
+    });
+    const stackedBars = container.querySelectorAll('.recharts-bar-rectangle path.recharts-rectangle');
+    const stackedFills = Array.from(stackedBars).map((el) => el.getAttribute('fill'));
+    expect(stackedFills).toContain('#9caf88');
+    expect(stackedFills).toContain('#cc5500');
+    expect(stackedFills).toContain('#e04f33');
+    expect(stackedFills).toContain('#ff3b30');
+  });
+
+  it('renders Dashboard Risk Miles Breakdown chart cleanly for all-zero datasets', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 480,
+      height: 240,
+      top: 0,
+      left: 0,
+      bottom: 240,
+      right: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    const zeroBreakdownTrip = {
+      ...SAMPLE_BACKEND_RESPONSE,
+      routes: SAMPLE_BACKEND_RESPONSE.routes.map((r) => ({
+        ...r,
+        risk_breakdown_miles: { low: 0, moderate: 0, high: 0, severe: 0, no_travel: 0 },
+      })),
+    };
+    vi.spyOn(tripsApi, 'listTripsApi').mockResolvedValue({ results: [zeroBreakdownTrip] });
+
+    const { container } = render(
+      <MemoryRouter>
+        <TripProvider>
+          <DashboardPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/Risk Miles Breakdown by Route/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        container.querySelector('.recharts-responsive-container')?.innerHTML || ''
+      ).toContain('recharts-cartesian-grid');
+    });
+    expect(container.textContent).toContain('Route 1');
+    expect(container.textContent).toContain('Route 2');
+    expect(container.textContent).toContain('Route 3');
+  });
+
+  it('supports keyboard typing and custom RouteShield spinner buttons on Truck Load Weight input', async () => {
+    vi.spyOn(tripsApi, 'listTripsApi').mockResolvedValue({ results: [] });
+
+    render(
+      <MemoryRouter>
+        <TripProvider>
+          <RoutePlannerPage />
+        </TripProvider>
+      </MemoryRouter>
+    );
+
+    const weightInput = screen.getByLabelText(/Truck Load Weight/i);
+    expect(weightInput).toHaveClass('no-native-spinner');
+    expect(weightInput).toHaveValue(41500);
+    expect(screen.getByText('lbs')).toBeInTheDocument();
+
+    const incBtn = screen.getByRole('button', { name: /Increase load weight by 500 lbs/i });
+    const decBtn = screen.getByRole('button', { name: /Decrease load weight by 500 lbs/i });
+
+    fireEvent.click(incBtn);
+    expect(weightInput).toHaveValue(42000);
+
+    fireEvent.click(decBtn);
+    expect(weightInput).toHaveValue(41500);
+
+    // Keyboard input at upper bound disables increment button
+    fireEvent.change(weightInput, { target: { value: '120000' } });
+    expect(weightInput).toHaveValue(120000);
+    expect(incBtn).toBeDisabled();
+
+    // Decrement from upper bound steps cleanly
+    fireEvent.click(decBtn);
+    expect(weightInput).toHaveValue(119500);
+    expect(incBtn).not.toBeDisabled();
+
+    // Keyboard input at 0 disables decrement button
+    fireEvent.change(weightInput, { target: { value: '0' } });
+    expect(weightInput).toHaveValue(0);
+    expect(decBtn).toBeDisabled();
   });
 });

@@ -8,9 +8,12 @@ export default function RiskBadge({ tier, size = 'sm' }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-semibold ${config.bgClass} ${sizeClasses}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border font-semibold tracking-wide ${config.bgClass} ${sizeClasses}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${config.dotClass}`} />
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${config.dotClass}`}
+        style={{ boxShadow: `0 0 8px ${config.color}` }}
+      />
       {config.label}
     </span>
   );

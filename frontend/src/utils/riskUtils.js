@@ -1,39 +1,45 @@
 export const RISK_TIERS = {
   LOW: {
     label: 'LOW',
-    color: '#10b981',
-    bgClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dotClass: 'bg-emerald-500',
+    color: '#9caf88',
+    glowColor: 'rgba(156, 175, 136, 0.55)',
+    bgClass: 'bg-[#9caf88]/15 text-[#c5d6b4] border-[#9caf88]/35',
+    dotClass: 'bg-[#9caf88]',
   },
   MODERATE: {
     label: 'MODERATE',
-    color: '#f59e0b',
-    bgClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    dotClass: 'bg-amber-500',
+    color: '#d4a359',
+    glowColor: 'rgba(212, 163, 89, 0.55)',
+    bgClass: 'bg-[#d4a359]/15 text-[#ebd0a0] border-[#d4a359]/35',
+    dotClass: 'bg-[#d4a359]',
   },
   HIGH: {
     label: 'HIGH',
-    color: '#f97316',
-    bgClass: 'bg-orange-50 text-orange-800 border-orange-200',
-    dotClass: 'bg-orange-500',
+    color: '#cc5500',
+    glowColor: 'rgba(204, 85, 0, 0.6)',
+    bgClass: 'bg-[#cc5500]/20 text-[#ff944d] border-[#cc5500]/45',
+    dotClass: 'bg-[#cc5500]',
   },
   SEVERE: {
     label: 'SEVERE',
-    color: '#ef4444',
-    bgClass: 'bg-red-50 text-red-700 border-red-200',
-    dotClass: 'bg-red-500',
+    color: '#e04f33',
+    glowColor: 'rgba(224, 79, 51, 0.65)',
+    bgClass: 'bg-[#e04f33]/20 text-[#ff8b73] border-[#e04f33]/45',
+    dotClass: 'bg-[#e04f33]',
   },
   'NO TRAVEL': {
     label: 'NO TRAVEL',
-    color: '#881337',
-    bgClass: 'bg-rose-950 text-rose-100 border-rose-800',
-    dotClass: 'bg-rose-500',
+    color: '#ff3b30',
+    glowColor: 'rgba(255, 59, 48, 0.72)',
+    bgClass: 'bg-[#ff3b30]/20 text-[#ffb4ae] border-[#ff3b30]/55',
+    dotClass: 'bg-[#ff3b30]',
   },
   UNAVAILABLE: {
     label: 'UNAVAILABLE',
-    color: '#94a3b8',
-    bgClass: 'bg-slate-100 text-slate-600 border-slate-300',
-    dotClass: 'bg-slate-400',
+    color: '#737876',
+    glowColor: 'rgba(115, 120, 118, 0.35)',
+    bgClass: 'bg-[#a7a7a7]/10 text-[#a7a7a7] border-[#a7a7a7]/25',
+    dotClass: 'bg-[#a7a7a7]',
   },
 };
 
@@ -60,7 +66,7 @@ export function describeLoadWeightAdvisory(cargoLbs) {
       estimatedGvw,
       isOverweight,
       ruleSummary: 'Wind >= 55 mph triggers NO TRAVEL for any load.',
-      badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+      badgeClass: 'bg-[#a7a7a7]/15 text-[#d8dad9] border-[#a7a7a7]/30',
     };
   }
   if (weight <= 30000) {
@@ -69,7 +75,7 @@ export function describeLoadWeightAdvisory(cargoLbs) {
       estimatedGvw,
       isOverweight,
       ruleSummary: 'Wind >= 55 mph triggers NO TRAVEL for any load.',
-      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      badgeClass: 'bg-[#9caf88]/15 text-[#c5d6b4] border-[#9caf88]/35',
     };
   }
   if (weight <= 40000) {
@@ -78,7 +84,7 @@ export function describeLoadWeightAdvisory(cargoLbs) {
       estimatedGvw,
       isOverweight,
       ruleSummary: 'Load > 30,000 lb escalates 45–54 mph wind to NO TRAVEL.',
-      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+      badgeClass: 'bg-[#d4a359]/15 text-[#ebd0a0] border-[#d4a359]/35',
     };
   }
   return {
@@ -88,8 +94,8 @@ export function describeLoadWeightAdvisory(cargoLbs) {
     ruleSummary:
       'Load > 30,000 lb: 45–54 mph wind -> NO TRAVEL; Load > 40,000 lb: 35–44 mph wind -> SEVERE.',
     badgeClass: isOverweight
-      ? 'bg-red-50 text-red-700 border-red-200'
-      : 'bg-orange-50 text-orange-800 border-orange-200',
+      ? 'bg-[#ff3b30]/20 text-[#ffb4ae] border-[#ff3b30]/45'
+      : 'bg-[#cc5500]/20 text-[#ff944d] border-[#cc5500]/45',
   };
 }
 

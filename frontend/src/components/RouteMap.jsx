@@ -14,25 +14,26 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { RISK_TIERS, getRiskTierConfig } from '../utils/riskUtils';
 import CheckpointPopup from './CheckpointPopup';
 
-const ROUTE_COLORS = ['#2563eb', '#7c3aed', '#0284c7'];
+// Muted slate/steel colors for alternative corridors so Sage Green (#9caf88) stands out clearly
+const ALT_ROUTE_COLORS = ['#8f9aa3', '#6e838c', '#7c8583'];
 
-function createPinIcon(label, bgColor, borderColor) {
+function createPinIcon(label, bgColor, borderColor, textColor = '#f3f4f1') {
   return L.divIcon({
     className: 'custom-map-pin',
-    html: `<div style="display:flex;align-items:center;justify-content:center;padding:3px 8px;border-radius:9999px;background:${bgColor};color:#fff;font-size:10px;font-weight:700;letter-spacing:0.04em;border:2px solid ${borderColor};box-shadow:0 2px 8px rgba(15,23,42,0.35);white-space:nowrap;">${label}</div>`,
-    iconSize: [68, 24],
-    iconAnchor: [34, 12],
+    html: `<div style="display:flex;align-items:center;justify-content:center;padding:3px 9px;border-radius:9999px;background:${bgColor};color:${textColor};font-size:10px;font-weight:700;letter-spacing:0.06em;border:1.5px solid ${borderColor};box-shadow:0 0 18px rgba(0,0,0,0.7), 0 0 12px ${borderColor}55;white-space:nowrap;">${label}</div>`,
+    iconSize: [70, 24],
+    iconAnchor: [35, 12],
   });
 }
 
-const ORIGIN_ICON = createPinIcon('ORIGIN', '#0f172a', '#38bdf8');
-const DEST_ICON = createPinIcon('DEST', '#065f46', '#34d399');
+const ORIGIN_ICON = createPinIcon('ORIGIN', '#141917', '#a7a7a7', '#f3f4f1');
+const DEST_ICON = createPinIcon('DEST', '#182418', '#9caf88', '#e2ecd8');
 
 function FitBoundsHandler({ bounds }) {
   const map = useMap();
   useEffect(() => {
     if (bounds && bounds.length > 0) {
-      map.fitBounds(bounds, { padding: [40, 40] });
+      map.fitBounds(bounds, { padding: [44, 44] });
     }
   }, [map, bounds]);
   return null;
@@ -57,16 +58,16 @@ function CorridorHeatmapLayer({ points, visible }) {
     }
 
     const heatLayer = L.heatLayer(points, {
-      radius: 22,
-      blur: 18,
+      radius: 24,
+      blur: 20,
       maxZoom: 10,
-      minOpacity: 0.22,
+      minOpacity: 0.28,
       gradient: {
-        0.2: '#10b981', // LOW
-        0.42: '#f59e0b', // MODERATE
-        0.65: '#f97316', // HIGH
-        0.84: '#ef4444', // SEVERE
-        1.0: '#881337', // NO TRAVEL
+        0.2: '#9caf88', // LOW (Sage)
+        0.42: '#d4a359', // MODERATE
+        0.65: '#cc5500', // HIGH (Burnt Amber)
+        0.84: '#e04f33', // SEVERE
+        1.0: '#ff3b30', // NO TRAVEL
       },
     }).addTo(map);
 
@@ -87,6 +88,8 @@ export default function RouteMap({
   isLoading = false,
   errorMessage = null,
   heightClass = 'h-[440px]',
+  overlayTopLeft = null,
+  overlayTopRight = null,
 }) {
   const routes = trip?.routes || [];
 
@@ -159,7 +162,7 @@ export default function RouteMap({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-2xl border border-[#a7a7a7]/20 bg-[#0b0e0d] shadow-glass ${heightClass}`}
     >
       <MapContainer
         center={originPos || [40.5, -96.0]}
@@ -176,7 +179,7 @@ export default function RouteMap({
         <FitBoundsHandler bounds={bounds} />
         <CorridorHeatmapLayer points={heatmapPoints} visible={showHeatmap} />
 
-        {/* Draw non-selected/non-recommended routes first, then recommended route on top */}
+        {/* Draw alternative routes first, then Sage-Green recommended route on top */}
         {[...routes]
           .sort((a, b) => Number(a.is_recommended) - Number(b.is_recommended))
           .map((route) => {
@@ -189,10 +192,10 @@ export default function RouteMap({
               route.is_unsafe_no_travel ||
               (route.no_travel_miles ?? route.risk_breakdown_miles?.no_travel ?? 0) > 0;
             const baseColor = isUnsafe
-              ? '#be123c'
+              ? '#cc5500'
               : route.is_recommended
-              ? '#059669'
-              : ROUTE_COLORS[route.route_index % ROUTE_COLORS.length];
+                ? '#9caf88'
+                : ALT_ROUTE_COLORS[route.route_index % ALT_ROUTE_COLORS.length];
 
             return (
               <React.Fragment key={route.route_index}>
@@ -200,9 +203,9 @@ export default function RouteMap({
                   <Polyline
                     positions={coords}
                     pathOptions={{
-                      color: '#a7f3d0',
-                      weight: 10,
-                      opacity: isSelected ? 0.75 : 0.25,
+                      color: '#9caf88',
+                      weight: 11,
+                      opacity: isSelected ? 0.28 : 0.1,
                     }}
                   />
                 )}
@@ -210,44 +213,56 @@ export default function RouteMap({
                   positions={coords}
                   pathOptions={{
                     color: baseColor,
-                    weight: route.is_recommended ? 5 : isSelected ? 4 : 2.5,
-                    opacity: isSelected ? 0.95 : 0.3,
-                    dashArray: route.is_recommended ? undefined : isUnsafe ? '4 6' : '8 6',
+                    weight: route.is_recommended ? 5 : isSelected ? 3.5 : 2,
+                    opacity: isSelected ? (route.is_recommended ? 0.98 : 0.72) : 0.25,
+                    dashArray: route.is_recommended ? undefined : isUnsafe ? '5 6' : '7 7',
                   }}
                 />
               </React.Fragment>
             );
           })}
 
-        {/* Weather Checkpoints */}
+        {/* Glowing Weather Checkpoints */}
         {activeHeatmapRoutes.map((route) =>
           (route.checkpoints || []).map((cp) => {
             const snapshot =
               forecastMode === 'snapshot' ? cp.hourly_forecast_48h?.[forecastHour] : null;
             const tier = snapshot ? snapshot.tier : cp.final_risk_tier;
             const tierCfg = getRiskTierConfig(tier);
+            const isEndpoint = cp.sequence_index === 0 || cp.segment_miles === 0;
 
             return (
-              <CircleMarker
-                key={`${route.route_index}-${cp.sequence_index}`}
-                center={[cp.latitude, cp.longitude]}
-                radius={cp.sequence_index === 0 || cp.segment_miles === 0 ? 7 : 5.5}
-                pathOptions={{
-                  color: '#0f172a',
-                  weight: 1.5,
-                  fillColor: tierCfg.color,
-                  fillOpacity: 0.92,
-                }}
-              >
-                <Popup>
-                  <CheckpointPopup
-                    checkpoint={cp}
-                    routeName={route.name}
-                    forecastMode={forecastMode}
-                    snapshot={snapshot}
-                  />
-                </Popup>
-              </CircleMarker>
+              <React.Fragment key={`${route.route_index}-${cp.sequence_index}`}>
+                {/* Soft outer halo glow for checkpoint visibility on dark basemap */}
+                <CircleMarker
+                  center={[cp.latitude, cp.longitude]}
+                  radius={isEndpoint ? 11 : 9}
+                  pathOptions={{
+                    stroke: false,
+                    fillColor: tierCfg.color,
+                    fillOpacity: 0.22,
+                  }}
+                />
+                <CircleMarker
+                  center={[cp.latitude, cp.longitude]}
+                  radius={isEndpoint ? 6.5 : 5}
+                  pathOptions={{
+                    color: '#090b0a',
+                    weight: 1.5,
+                    fillColor: tierCfg.color,
+                    fillOpacity: 0.96,
+                  }}
+                >
+                  <Popup>
+                    <CheckpointPopup
+                      checkpoint={cp}
+                      routeName={route.name}
+                      forecastMode={forecastMode}
+                      snapshot={snapshot}
+                    />
+                  </Popup>
+                </CircleMarker>
+              </React.Fragment>
             );
           })
         )}
@@ -256,10 +271,10 @@ export default function RouteMap({
         {originPos && (
           <Marker position={originPos} icon={ORIGIN_ICON}>
             <Popup>
-              <div className="text-xs">
-                <div className="font-bold text-slate-900">Origin</div>
-                <div className="text-slate-700">{trip.origin_input}</div>
-                <div className="mt-1 font-mono text-[10px] text-slate-400">
+              <div className="text-xs text-[#f3f4f1]">
+                <div className="font-bold text-[#a7a7a7]">ORIGIN</div>
+                <div className="mt-0.5 font-semibold">{trip.origin_input}</div>
+                <div className="mt-1 font-mono text-[10px] text-[#a7a7a7]">
                   {originPos[0].toFixed(4)}, {originPos[1].toFixed(4)}
                 </div>
               </div>
@@ -270,10 +285,10 @@ export default function RouteMap({
         {destPos && (
           <Marker position={destPos} icon={DEST_ICON}>
             <Popup>
-              <div className="text-xs">
-                <div className="font-bold text-emerald-800">Destination</div>
-                <div className="text-slate-700">{trip.destination_input}</div>
-                <div className="mt-1 font-mono text-[10px] text-slate-400">
+              <div className="text-xs text-[#f3f4f1]">
+                <div className="font-bold text-[#9caf88]">DESTINATION</div>
+                <div className="mt-0.5 font-semibold">{trip.destination_input}</div>
+                <div className="mt-1 font-mono text-[10px] text-[#a7a7a7]">
                   {destPos[0].toFixed(4)}, {destPos[1].toFixed(4)}
                 </div>
               </div>
@@ -282,11 +297,25 @@ export default function RouteMap({
         )}
       </MapContainer>
 
+      {/* Optional Floating Top-Left Glass Overlay */}
+      {overlayTopLeft && (
+        <div className="pointer-events-auto absolute left-3 top-3 z-[420] max-w-[calc(100%-6rem)]">
+          {overlayTopLeft}
+        </div>
+      )}
+
+      {/* Top-Right Optional Overlay */}
+      {overlayTopRight && (
+        <div className="pointer-events-auto absolute right-3 top-3 z-[420] flex flex-col items-end gap-2">
+          {overlayTopRight}
+        </div>
+      )}
+
       {/* Loading Overlay */}
       {isLoading && (
-        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-900/35 backdrop-blur-[1px]">
-          <div className="flex items-center gap-2.5 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-900 shadow-lg">
-            <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
+        <div className="absolute inset-0 z-[500] flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
+          <div className="glass-panel-elevated flex items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-semibold text-[#f3f4f1]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#9caf88]" />
             Generating routes, checkpoints &amp; corridor weather...
           </div>
         </div>
@@ -294,39 +323,39 @@ export default function RouteMap({
 
       {/* Error State Banner */}
       {errorMessage && !isLoading && (
-        <div className="absolute left-3 right-3 top-3 z-[450] flex items-center gap-2 rounded-lg border border-red-200 bg-red-50/95 px-3 py-2 text-xs font-medium text-red-800 shadow">
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+        <div className="absolute left-3 right-3 top-14 z-[450] flex items-center gap-2 rounded-xl border border-[#cc5500]/50 bg-[#1c120d]/95 px-3 py-2 text-xs font-medium text-[#ffba8c] shadow-lg backdrop-blur">
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#cc5500]" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      {/* Floating Risk + Route Legend */}
-      <div className="pointer-events-auto absolute bottom-3 left-3 right-3 z-[400] flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-[11px] shadow-md backdrop-blur sm:right-auto">
+      {/* Floating Glass Risk + Route Legend */}
+      <div className="glass-panel-elevated pointer-events-auto absolute bottom-3 left-3 right-3 z-[400] flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] sm:right-auto">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-semibold text-slate-700">Risk:</span>
+          <span className="font-semibold text-[#a7a7a7]">Risk:</span>
           {Object.values(RISK_TIERS).map((t) => (
-            <span key={t.label} className="inline-flex items-center gap-1 text-slate-600">
+            <span key={t.label} className="inline-flex items-center gap-1 text-[#d6d9d7]">
               <span
-                className="h-2.5 w-2.5 rounded-full border border-slate-700/30"
-                style={{ backgroundColor: t.color }}
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: t.color, boxShadow: `0 0 8px ${t.color}` }}
               />
               {t.label}
             </span>
           ))}
         </div>
         {routes.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-1 sm:border-l sm:border-t-0 sm:pl-2.5 sm:pt-0">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#a7a7a7]/15 pt-1 sm:border-l sm:border-t-0 sm:pl-2.5 sm:pt-0">
             {routes.map((r) => {
               const isUnsafe =
                 r.is_unsafe_no_travel ||
                 (r.no_travel_miles ?? r.risk_breakdown_miles?.no_travel ?? 0) > 0;
               const c = isUnsafe
-                ? '#be123c'
+                ? '#cc5500'
                 : r.is_recommended
-                ? '#059669'
-                : ROUTE_COLORS[r.route_index % ROUTE_COLORS.length];
+                  ? '#9caf88'
+                  : ALT_ROUTE_COLORS[r.route_index % ALT_ROUTE_COLORS.length];
               return (
-                <span key={r.route_index} className="inline-flex items-center gap-1 text-slate-700">
+                <span key={r.route_index} className="inline-flex items-center gap-1 text-[#f3f4f1]">
                   <span
                     className="inline-block h-1.5 w-4 rounded"
                     style={{ backgroundColor: c }}

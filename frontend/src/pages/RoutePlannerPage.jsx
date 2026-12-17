@@ -6,6 +6,8 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Compass,
   Loader2,
@@ -45,7 +47,6 @@ function LocationAutocomplete({
       return undefined;
     }
 
-    // Only call backend geocoding when the user actually focuses/edits the input
     if (!open || !userEdited) {
       return undefined;
     }
@@ -84,11 +85,11 @@ function LocationAutocomplete({
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-700">
+      <label htmlFor={id} className="block text-xs font-semibold text-[#d8dad9]">
         {label}
       </label>
       <div className="relative mt-1.5">
-        <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#9caf88]" />
         <input
           id={id}
           type="text"
@@ -107,23 +108,22 @@ function LocationAutocomplete({
           }}
           placeholder={placeholder}
           autoComplete="off"
-          className={`w-full rounded-lg border py-2 pl-9 pr-3 text-sm text-slate-900 shadow-sm outline-none transition focus:ring-2 ${
-            error
-              ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-200'
-              : 'border-slate-300 bg-white focus:border-sky-500 focus:ring-sky-200'
-          }`}
+          className={`w-full rounded-xl border bg-black/45 py-2 pl-9 pr-3 text-sm text-[#f3f4f1] placeholder-[#a7a7a7]/50 outline-none transition focus:ring-2 ${error
+            ? 'border-[#cc5500] focus:border-[#cc5500] focus:ring-[#cc5500]/30'
+            : 'border-[#a7a7a7]/25 focus:border-[#9caf88] focus:ring-[#9caf88]/25'
+            }`}
         />
       </div>
       {error && (
-        <p className="mt-1 flex items-center gap-1 text-xs text-red-600">
+        <p className="mt-1 flex items-center gap-1 text-xs text-[#ff944d]">
           <AlertCircle className="h-3.5 w-3.5" />
           {error}
         </p>
       )}
 
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-30 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-          <li className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        <ul className="glass-panel-elevated absolute z-30 mt-1.5 max-h-56 w-full overflow-auto rounded-xl py-1">
+          <li className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#a7a7a7]">
             {backendStatus === 'connected' && userEdited
               ? 'Geocoding Suggestions'
               : 'Common Freight Hubs (or type any city / lat,lon)'}
@@ -138,13 +138,13 @@ function LocationAutocomplete({
                   onChange(loc.short_name || loc.display_name);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-slate-50"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition hover:bg-[#9caf88]/15"
               >
-                <span className="font-medium text-slate-800">
+                <span className="font-medium text-[#f3f4f1]">
                   {loc.display_name}
                 </span>
                 {loc.corridor && (
-                  <span className="font-mono text-[10px] text-slate-400">
+                  <span className="font-mono text-[10px] text-[#9caf88]">
                     {loc.corridor}
                   </span>
                 )}
@@ -203,6 +203,13 @@ export default function RoutePlannerPage() {
   const [justCalculated, setJustCalculated] = useState(false);
 
   const weightAdvisory = describeLoadWeightAdvisory(loadWeightLbs);
+
+  const stepLoadWeight = (delta) => {
+    const parsed = Number(loadWeightLbs);
+    const current = Number.isFinite(parsed) ? parsed : 0;
+    const next = Math.min(120000, Math.max(0, current + delta));
+    setLoadWeightLbs(String(next));
+  };
 
   const validate = () => {
     const nextErrors = {};
@@ -281,21 +288,21 @@ export default function RoutePlannerPage() {
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-      {/* Left: Route Planner Form */}
+      {/* Left: Frosted-Glass Route Planner Form */}
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-5"
+        className="glass-panel space-y-5 rounded-2xl p-5 xl:col-span-5"
       >
-        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+        <div className="flex items-center gap-3 border-b border-[#a7a7a7]/15 pb-3.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#9caf88]/35 bg-[#9caf88]/15 text-[#9caf88]">
             <Compass className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-[#f3f4f1]">
               Plan Weather-Aware Truck Route
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#a7a7a7]">
               Calculate 3 corridors, checkpoint ETAs, and load-weight risks via Django
             </p>
           </div>
@@ -326,52 +333,50 @@ export default function RoutePlannerPage() {
           <div>
             <label
               htmlFor="departure-date"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[#d8dad9]"
             >
               Departure Date
             </label>
             <div className="relative mt-1.5">
-              <Calendar className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Calendar className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#a7a7a7]" />
               <input
                 id="departure-date"
                 type="date"
                 value={departureDate}
                 onChange={(e) => setDepartureDate(e.target.value)}
-                className={`w-full rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 ${
-                  errors.departureDate
-                    ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-200'
-                    : 'border-slate-300 bg-white focus:border-sky-500 focus:ring-sky-200'
-                }`}
+                className={`w-full rounded-xl border bg-black/45 py-2 pl-9 pr-3 text-sm text-[#f3f4f1] outline-none transition focus:ring-2 ${errors.departureDate
+                  ? 'border-[#cc5500] focus:border-[#cc5500] focus:ring-[#cc5500]/30'
+                  : 'border-[#a7a7a7]/25 focus:border-[#9caf88] focus:ring-[#9caf88]/25'
+                  }`}
               />
             </div>
             {errors.departureDate && (
-              <p className="mt-1 text-xs text-red-600">{errors.departureDate}</p>
+              <p className="mt-1 text-xs text-[#ff944d]">{errors.departureDate}</p>
             )}
           </div>
 
           <div>
             <label
               htmlFor="departure-time"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[#d8dad9]"
             >
               Departure Time
             </label>
             <div className="relative mt-1.5">
-              <Clock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Clock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#a7a7a7]" />
               <input
                 id="departure-time"
                 type="time"
                 value={departureTime}
                 onChange={(e) => setDepartureTime(e.target.value)}
-                className={`w-full rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 ${
-                  errors.departureTime
-                    ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-200'
-                    : 'border-slate-300 bg-white focus:border-sky-500 focus:ring-sky-200'
-                }`}
+                className={`w-full rounded-xl border bg-black/45 py-2 pl-9 pr-3 text-sm text-[#f3f4f1] outline-none transition focus:ring-2 ${errors.departureTime
+                  ? 'border-[#cc5500] focus:border-[#cc5500] focus:ring-[#cc5500]/30'
+                  : 'border-[#a7a7a7]/25 focus:border-[#9caf88] focus:ring-[#9caf88]/25'
+                  }`}
               />
             </div>
             {errors.departureTime && (
-              <p className="mt-1 text-xs text-red-600">{errors.departureTime}</p>
+              <p className="mt-1 text-xs text-[#ff944d]">{errors.departureTime}</p>
             )}
           </div>
         </div>
@@ -381,18 +386,18 @@ export default function RoutePlannerPage() {
           <div className="flex items-center justify-between">
             <label
               htmlFor="load-weight"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[#d8dad9]"
             >
               Truck Load Weight (lbs)
             </label>
             <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${weightAdvisory.badgeClass}`}
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${weightAdvisory.badgeClass}`}
             >
               {weightAdvisory.category}
             </span>
           </div>
-          <div className="relative mt-1.5">
-            <Scale className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <div className="relative mt-1.5 flex items-center">
+            <Scale className="pointer-events-none absolute left-3 h-4 w-4 text-[#a7a7a7]" />
             <input
               id="load-weight"
               type="number"
@@ -402,30 +407,54 @@ export default function RoutePlannerPage() {
               value={loadWeightLbs}
               onChange={(e) => setLoadWeightLbs(e.target.value)}
               placeholder="e.g. 40000"
-              className={`w-full rounded-lg border py-2 pl-9 pr-14 font-mono text-sm outline-none focus:ring-2 ${
+              className={`no-native-spinner w-full rounded-xl border bg-black/45 py-2 pl-9 pr-20 font-mono text-sm text-[#f3f4f1] outline-none transition focus:ring-2 ${
                 errors.loadWeightLbs
-                  ? 'border-red-300 bg-red-50/40 focus:border-red-500 focus:ring-red-200'
-                  : 'border-slate-300 bg-white focus:border-sky-500 focus:ring-sky-200'
+                  ? 'border-[#cc5500] focus:border-[#cc5500] focus:ring-[#cc5500]/30'
+                  : 'border-[#a7a7a7]/25 focus:border-[#9caf88] focus:ring-[#9caf88]/25'
               }`}
             />
-            <span className="pointer-events-none absolute right-3 top-2.5 text-xs font-medium text-slate-400">
-              lbs
-            </span>
+            <div className="absolute inset-y-0 right-0 flex items-center">
+              <span className="pointer-events-none px-2.5 text-xs font-medium text-[#a7a7a7]">
+                lbs
+              </span>
+              <div className="flex h-full w-7 flex-col overflow-hidden rounded-r-xl border-l border-[#a7a7a7]/20 bg-white/[0.04]">
+                <button
+                  type="button"
+                  onClick={() => stepLoadWeight(500)}
+                  disabled={Number(loadWeightLbs) >= 120000}
+                  aria-label="Increase load weight by 500 lbs"
+                  title="Increase by 500 lbs"
+                  className="flex flex-1 items-center justify-center border-b border-[#a7a7a7]/15 text-[#9caf88] transition hover:bg-[#9caf88]/20 hover:text-[#e2ecd8] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#9caf88] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepLoadWeight(-500)}
+                  disabled={Number(loadWeightLbs) <= 0}
+                  aria-label="Decrease load weight by 500 lbs"
+                  title="Decrease by 500 lbs"
+                  className="flex flex-1 items-center justify-center text-[#9caf88] transition hover:bg-[#9caf88]/20 hover:text-[#e2ecd8] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#9caf88] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
           </div>
           {errors.loadWeightLbs ? (
-            <p className="mt-1 text-xs text-red-600">{errors.loadWeightLbs}</p>
+            <p className="mt-1 text-xs text-[#ff944d]">{errors.loadWeightLbs}</p>
           ) : (
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-[#a7a7a7]">
               Est. GVW (35k tare + cargo):{' '}
-              <span className="font-mono font-semibold text-slate-700">
+              <span className="font-mono font-semibold text-[#f3f4f1]">
                 {weightAdvisory.estimatedGvw.toLocaleString()} lbs
               </span>{' '}
               • {weightAdvisory.ruleSummary}
             </p>
           )}
           {weightAdvisory.isOverweight && (
-            <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-red-50 p-2 text-xs text-red-700">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+            <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-[#cc5500]/45 bg-[#cc5500]/15 p-2.5 text-xs text-[#ffba8c]">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#cc5500]" />
               Estimated GVW exceeds 80,000 lbs standard interstate limit.
             </div>
           )}
@@ -433,7 +462,7 @@ export default function RoutePlannerPage() {
 
         {/* Weather Checkpoint Interval */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-semibold text-[#d8dad9]">
             Weather Checkpoint Interval
           </label>
           <div className="mt-1.5 grid grid-cols-3 gap-2">
@@ -442,38 +471,37 @@ export default function RoutePlannerPage() {
                 key={miles}
                 type="button"
                 onClick={() => setCheckpointInterval(miles)}
-                className={`rounded-lg border py-2 text-xs font-semibold transition ${
-                  Number(checkpointInterval) === miles
-                    ? 'border-sky-600 bg-sky-50 text-sky-700 ring-1 ring-sky-600'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
+                className={`rounded-xl border py-2 text-xs font-semibold transition ${Number(checkpointInterval) === miles
+                  ? 'border-[#9caf88] bg-[#9caf88]/20 text-[#e2ecd8] shadow-[0_0_16px_-6px_rgba(156,175,136,0.65)]'
+                  : 'border-[#a7a7a7]/20 bg-white/[0.03] text-[#a7a7a7] hover:border-[#a7a7a7]/40 hover:text-[#f3f4f1]'
+                  }`}
               >
                 Every {miles} mi
               </button>
             ))}
           </div>
           {errors.checkpointInterval && (
-            <p className="mt-1 text-xs text-red-600">
+            <p className="mt-1 text-xs text-[#ff944d]">
               {errors.checkpointInterval}
             </p>
           )}
         </div>
 
         {evaluationError && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <div className="flex items-start gap-2 rounded-xl border border-[#cc5500]/50 bg-[#cc5500]/15 p-3 text-xs font-medium text-[#ffba8c]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#cc5500]" />
             <span>{evaluationError}</span>
           </div>
         )}
 
         {justCalculated && !evaluationError && activeTrip && (
-          <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <div className="flex items-start gap-2 rounded-xl border border-[#9caf88]/45 bg-[#9caf88]/15 p-3 text-xs text-[#e2ecd8]">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9caf88]" />
             <div>
-              <div className="font-semibold">
+              <div className="font-semibold text-[#f3f4f1]">
                 {activeTrip.routes?.length || 0} routes calculated &amp; saved
               </div>
-              <p className="mt-0.5">{activeTrip.recommendation_summary}</p>
+              <p className="mt-0.5 text-[#c8d8b8]">{activeTrip.recommendation_summary}</p>
             </div>
           </div>
         )}
@@ -481,7 +509,7 @@ export default function RoutePlannerPage() {
         <button
           type="submit"
           disabled={isEvaluating}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-aurora flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isEvaluating ? (
             <>
@@ -490,31 +518,31 @@ export default function RoutePlannerPage() {
             </>
           ) : (
             <>
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <ShieldCheck className="h-4 w-4" />
               Calculate Routes
             </>
           )}
         </button>
       </form>
 
-      {/* Right: Interactive Map + 48h Slider + Quick Links */}
+      {/* Right: Interactive Map + 48h Slider */}
       <div className="space-y-4 xl:col-span-7">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="glass-panel rounded-2xl p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             {activeTrip ? (
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-[#f3f4f1]">
                   {activeTrip.origin_input} → {activeTrip.destination_input}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#a7a7a7]">
                   {activeTrip.recommendation_status === 'NO_SAFE_ROUTE' ? (
-                    <span className="font-semibold text-red-700">
+                    <span className="font-semibold text-[#ff944d]">
                       NO SAFE ROUTE AVAILABLE (NO TRAVEL conditions detected)
                     </span>
                   ) : (
                     <>
                       Recommended:{' '}
-                      <span className="font-semibold text-emerald-700">
+                      <span className="font-semibold text-[#9caf88]">
                         {recommended?.name}
                       </span>{' '}
                       ({formatNumber(recommended?.total_distance_miles, 1)} mi •{' '}
@@ -526,10 +554,10 @@ export default function RoutePlannerPage() {
               </div>
             ) : (
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-[#f3f4f1]">
                   Interactive Corridor Map
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#a7a7a7]">
                   Submit the form to generate 3 routes, weather checkpoints, and heatmap.
                 </p>
               </div>
@@ -540,14 +568,14 @@ export default function RoutePlannerPage() {
                 <button
                   type="button"
                   onClick={() => navigate('/comparison')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#a7a7a7]/25 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-[#f3f4f1] transition hover:border-[#9caf88]/50 hover:bg-[#9caf88]/15"
                 >
-                  Compare Routes <ArrowRight className="h-3.5 w-3.5" />
+                  Compare Routes <ArrowRight className="h-3.5 w-3.5 text-[#9caf88]" />
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/weather')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#a7a7a7]/20 bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-[#a7a7a7] transition hover:text-[#f3f4f1]"
                 >
                   Weather Table
                 </button>
@@ -563,7 +591,7 @@ export default function RoutePlannerPage() {
             showHeatmap={showHeatmap}
             isLoading={isEvaluating}
             errorMessage={evaluationError}
-            heightClass="h-[430px]"
+            heightClass="h-[440px]"
           />
         </div>
 

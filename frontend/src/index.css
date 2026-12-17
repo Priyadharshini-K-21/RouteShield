@@ -5,18 +5,198 @@
 @tailwind utilities;
 
 @layer base {
+
+  html,
   body {
+    background-color: #090b0a;
+    color: #f3f4f1;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  /* Ensure native date/time picker icons remain visible on dark surfaces */
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator {
+    filter: invert(0.82);
+    cursor: pointer;
+  }
+
+  /* Hide native browser number input spinners so custom RouteShield steppers render uniformly */
+  input[type='number'].no-native-spinner::-webkit-outer-spin-button,
+  input[type='number'].no-native-spinner::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'].no-native-spinner {
+    -moz-appearance: textfield;
+    appearance: textfield;
   }
 }
 
-/* Ensure Leaflet map controls stay below modal/sticky topbar z-indexes */
+@layer components {
+  .glass-panel {
+    background: rgba(17, 21, 19, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(167, 167, 167, 0.15);
+    box-shadow: 0 12px 36px -10px rgba(0, 0, 0, 0.68);
+  }
+
+  .glass-panel-elevated {
+    background: rgba(20, 25, 22, 0.88);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(167, 167, 167, 0.2);
+    box-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.78);
+  }
+
+  .btn-aurora {
+    background: linear-gradient(135deg, #9caf88 0%, #7d9468 100%);
+    color: #090b0a;
+    box-shadow: 0 0 24px -5px rgba(156, 175, 136, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    transition: transform 150ms ease, box-shadow 200ms ease, filter 180ms ease;
+  }
+
+  .btn-aurora:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow: 0 0 32px -3px rgba(156, 175, 136, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transform: translateY(-1px);
+  }
+
+  .btn-aurora:active:not(:disabled) {
+    transform: translateY(0);
+  }
+}
+
+/* Smooth lightweight fade-in transition for route views */
+@keyframes cmdFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-cmd-in {
+  animation: cmdFadeIn 220ms ease-out both;
+}
+
+/* Dark Leaflet Command Centre Overrides */
 .leaflet-container {
+  background: #0b0e0d;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   z-index: 10;
 }
 
+.leaflet-control-zoom {
+  border: 1px solid rgba(167, 167, 167, 0.22) !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden;
+  box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.7) !important;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(17, 21, 19, 0.88) !important;
+  color: #f3f4f1 !important;
+  border-bottom: 1px solid rgba(167, 167, 167, 0.14) !important;
+  backdrop-filter: blur(12px);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.leaflet-control-zoom a:hover {
+  background: rgba(156, 175, 136, 0.2) !important;
+  color: #9caf88 !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(9, 11, 10, 0.75) !important;
+  color: #a7a7a7 !important;
+  font-size: 10px !important;
+  border-top-left-radius: 0.5rem;
+}
+
+.leaflet-control-attribution a {
+  color: #9caf88 !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: rgba(16, 20, 18, 0.94) !important;
+  color: #f3f4f1 !important;
+  border: 1px solid rgba(167, 167, 167, 0.22);
+  backdrop-filter: blur(18px);
+}
+
 .leaflet-popup-content-wrapper {
+  border-radius: 0.85rem;
+  box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.78);
+}
+
+.leaflet-popup-close-button {
+  color: #a7a7a7 !important;
+}
+
+.leaflet-popup-close-button:hover {
+  color: #f3f4f1 !important;
+}
+
+/* Custom Range Slider for 0-48h Forecast */
+input[type='range'].cmd-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, rgba(156, 175, 136, 0.25), rgba(204, 85, 0, 0.3));
+  height: 6px;
+  border-radius: 9999px;
+}
+
+input[type='range'].cmd-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #9caf88;
+  border: 2px solid #090b0a;
+  box-shadow: 0 0 14px rgba(156, 175, 136, 0.75);
+  cursor: pointer;
+}
+
+input[type='range'].cmd-slider::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #9caf88;
+  border: 2px solid #090b0a;
+  box-shadow: 0 0 14px rgba(156, 175, 136, 0.75);
+  cursor: pointer;
+}
+
+/* Recharts dark command-centre hover & accessible focus states */
+.recharts-wrapper,
+.recharts-surface,
+.recharts-bar-rectangle,
+.recharts-bar-rectangle path,
+.recharts-sector,
+.recharts-layer {
+  outline: none;
+}
+
+.recharts-wrapper:focus-visible,
+.recharts-surface:focus-visible {
+  outline: 2px solid rgba(156, 175, 136, 0.7);
+  outline-offset: 3px;
   border-radius: 0.75rem;
-  box-shadow: 0 10px 25px -5px rgb(15 23 42 / 0.15), 0 4px 6px -4px rgb(15 23 42 / 0.1);
+}
+
+.recharts-bar-rectangle path {
+  transition: opacity 150ms ease, filter 150ms ease;
+}
+
+.recharts-bar-rectangle:hover path {
+  opacity: 0.88;
+  filter: drop-shadow(0 0 6px rgba(156, 175, 136, 0.25));
 }
