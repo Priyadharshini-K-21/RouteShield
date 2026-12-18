@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+import logging
 import math
 import re
 from typing import List, Tuple
@@ -7,6 +8,8 @@ import requests
 from django.conf import settings
 from .exceptions import InvalidLocationError, RoutingProviderError
 from .models import GeocodeCache
+
+logger = logging.getLogger(__name__)
 
 COORD_PATTERN = re.compile(r'^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$')
 METERS_TO_MILES = 0.000621371
@@ -115,10 +118,86 @@ class NominatimGeocodingProvider(GeocodingProvider):
                 headers=self._headers(),
                 timeout=10,
             )
-            resp.raise_for_status()
-            data = resp.json()
+        except requests.Timeout as exc:
+            logger.warning('Nominatim geocoding request timed out for query=%r', trimmed)
+            raise RoutingProviderError(
+                'Geocoding service timed out. Please try again in a moment.'
+            ) from exc
         except requests.RequestException as exc:
-            raise RoutingProviderError(f'Geocoding service error: {exc}') from exc
+            logger.warning('Nominatim geocoding network error for query=%r: %s', trimmed, exc)
+            raise RoutingProviderError(
+                'Unable to reach the geocoding service. Please try again shortly.'
+            ) from exc
+
+        content_type = (resp.headers.get('Content-Type') or '').lower()
+        body_text = (resp.text or '').strip()
+        snippet = body_text[:200].replace('\n', ' ')
+
+        if resp.status_code == 429:
+            logger.warning(
+                'Nominatim rate limit hit (HTTP 429) content_type=%r body=%r',
+                content_type,
+                snippet,
+            )
+            raise RoutingProviderError(
+                'Geocoding service rate limit reached. Please wait a moment and try again.'
+            )
+
+        if resp.status_code >= 400:
+            logger.warning(
+                'Nominatim HTTP error status=%s content_type=%r body=%r',
+                resp.status_code,
+                content_type,
+                snippet,
+            )
+            raise RoutingProviderError(
+                f'Geocoding service returned an error (HTTP {resp.status_code}). Please try again.'
+            )
+
+        if not body_text:
+            logger.warning(
+                'Nominatim returned empty response body status=%s content_type=%r',
+                resp.status_code,
+                content_type,
+            )
+            raise RoutingProviderError(
+                'Geocoding service returned an empty response. Please try again.'
+            )
+
+        if content_type and 'json' not in content_type:
+            logger.warning(
+                'Nominatim returned non-JSON content_type=%r status=%s body=%r',
+                content_type,
+                resp.status_code,
+                snippet,
+            )
+            raise RoutingProviderError(
+                'Geocoding service returned an unexpected response format. Please try again.'
+            )
+
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            logger.warning(
+                'Nominatim invalid JSON status=%s content_type=%r body=%r err=%s',
+                resp.status_code,
+                content_type,
+                snippet,
+                exc,
+            )
+            raise RoutingProviderError(
+                'Geocoding service returned invalid data. Please try again.'
+            ) from exc
+
+        if not isinstance(data, list):
+            logger.warning(
+                'Nominatim JSON payload was not a list type=%s body=%r',
+                type(data).__name__,
+                snippet,
+            )
+            raise RoutingProviderError(
+                'Geocoding service returned an unexpected data structure. Please try again.'
+            )
 
         points: List[GeoPoint] = []
         for item in data:

@@ -1,10 +1,11 @@
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+import requests
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 from routing.exceptions import InvalidLocationError, RoutingProviderError
-from routing.providers import GeoPoint, RawRoute
+from routing.providers import GeoPoint, NominatimGeocodingProvider, RawRoute
 from routing.services import (
     calculate_eta,
     generate_alternative_routes,
@@ -75,6 +76,99 @@ class RoutingAndTripsApiTests(TestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn('detail', resp.data)
 
+
+class NominatimGeocodingProviderTests(TestCase):
+    def setUp(self):
+        self.provider = NominatimGeocodingProvider()
+
+    @patch('routing.providers.requests.get')
+    def test_search_success_returns_geopoints(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json; charset=utf-8'}
+        mock_resp.text = '[{"display_name": "Chicago, Cook County, Illinois, United States", "lat": "41.8755616", "lon": "-87.6244212"}]'
+        mock_resp.json.return_value = [
+            {
+                'display_name': 'Chicago, Cook County, Illinois, United States',
+                'lat': '41.8755616',
+                'lon': '-87.6244212',
+            }
+        ]
+        mock_get.return_value = mock_resp
+
+        results = self.provider.search('Chicago, IL', limit=1)
+        self.assertEqual(len(results), 1)
+        self.assertAlmostEqual(results[0].latitude, 41.8755616)
+        self.assertAlmostEqual(results[0].longitude, -87.6244212)
+
+    @patch('routing.providers.requests.get')
+    def test_search_empty_body_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json'}
+        mock_resp.text = '   \n  '
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('empty response', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_html_or_invalid_json_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'text/html; charset=utf-8'}
+        mock_resp.text = '\n<html><body>Blocked</body></html>'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('unexpected response format', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_json_decode_error_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json'}
+        mock_resp.text = '\nnot-json'
+        mock_resp.json.side_effect = requests.exceptions.JSONDecodeError(
+            'Expecting value', '\nnot-json', 1
+        )
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('invalid data', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_rate_limit_429_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 429
+        mock_resp.headers = {'Content-Type': 'text/plain'}
+        mock_resp.text = 'Too Many Requests'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('rate limit', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_http_error_and_timeout(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 503
+        mock_resp.headers = {'Content-Type': 'text/html'}
+        mock_resp.text = 'Service Unavailable'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('HTTP 503', str(ctx.exception))
+
+        mock_get.side_effect = requests.Timeout('timed out')
+        with self.assertRaises(RoutingProviderError) as ctx2:
+            self.provider.search('Chicago, IL')
+        self.assertIn('timed out', str(ctx2.exception).lower())
+
     @patch('routing.services.get_routing_provider')
     @patch('routing.services.get_geocoding_provider')
     def test_external_routing_failure_returns_502(self, mock_geo, mock_router):
@@ -123,6 +217,99 @@ class RoutingAndTripsApiTests(TestCase):
         )
         self.assertEqual(resp.status_code, 400)
         self.assertIn('detail', resp.data)
+
+
+class NominatimGeocodingProviderTests(TestCase):
+    def setUp(self):
+        self.provider = NominatimGeocodingProvider()
+
+    @patch('routing.providers.requests.get')
+    def test_search_success_returns_geopoints(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json; charset=utf-8'}
+        mock_resp.text = '[{"display_name": "Chicago, Cook County, Illinois, United States", "lat": "41.8755616", "lon": "-87.6244212"}]'
+        mock_resp.json.return_value = [
+            {
+                'display_name': 'Chicago, Cook County, Illinois, United States',
+                'lat': '41.8755616',
+                'lon': '-87.6244212',
+            }
+        ]
+        mock_get.return_value = mock_resp
+
+        results = self.provider.search('Chicago, IL', limit=1)
+        self.assertEqual(len(results), 1)
+        self.assertAlmostEqual(results[0].latitude, 41.8755616)
+        self.assertAlmostEqual(results[0].longitude, -87.6244212)
+
+    @patch('routing.providers.requests.get')
+    def test_search_empty_body_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json'}
+        mock_resp.text = '   \n  '
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('empty response', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_html_or_invalid_json_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'text/html; charset=utf-8'}
+        mock_resp.text = '\n<html><body>Blocked</body></html>'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('unexpected response format', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_json_decode_error_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json'}
+        mock_resp.text = '\nnot-json'
+        mock_resp.json.side_effect = requests.exceptions.JSONDecodeError(
+            'Expecting value', '\nnot-json', 1
+        )
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('invalid data', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_rate_limit_429_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 429
+        mock_resp.headers = {'Content-Type': 'text/plain'}
+        mock_resp.text = 'Too Many Requests'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('rate limit', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_http_error_and_timeout(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 503
+        mock_resp.headers = {'Content-Type': 'text/html'}
+        mock_resp.text = 'Service Unavailable'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('HTTP 503', str(ctx.exception))
+
+        mock_get.side_effect = requests.Timeout('timed out')
+        with self.assertRaises(RoutingProviderError) as ctx2:
+            self.provider.search('Chicago, IL')
+        self.assertIn('timed out', str(ctx2.exception).lower())
 
     @patch('trips.services.get_weather_provider')
     @patch('routing.services.get_routing_provider')
@@ -276,3 +463,96 @@ class RoutingAndTripsApiTests(TestCase):
         )
         self.assertEqual(resp.status_code, 400)
         self.assertIn('detail', resp.data)
+
+
+class NominatimGeocodingProviderTests(TestCase):
+    def setUp(self):
+        self.provider = NominatimGeocodingProvider()
+
+    @patch('routing.providers.requests.get')
+    def test_search_success_returns_geopoints(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json; charset=utf-8'}
+        mock_resp.text = '[{"display_name": "Chicago, Cook County, Illinois, United States", "lat": "41.8755616", "lon": "-87.6244212"}]'
+        mock_resp.json.return_value = [
+            {
+                'display_name': 'Chicago, Cook County, Illinois, United States',
+                'lat': '41.8755616',
+                'lon': '-87.6244212',
+            }
+        ]
+        mock_get.return_value = mock_resp
+
+        results = self.provider.search('Chicago, IL', limit=1)
+        self.assertEqual(len(results), 1)
+        self.assertAlmostEqual(results[0].latitude, 41.8755616)
+        self.assertAlmostEqual(results[0].longitude, -87.6244212)
+
+    @patch('routing.providers.requests.get')
+    def test_search_empty_body_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json'}
+        mock_resp.text = '   \n  '
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('empty response', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_html_or_invalid_json_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'text/html; charset=utf-8'}
+        mock_resp.text = '\n<html><body>Blocked</body></html>'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('unexpected response format', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_json_decode_error_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {'Content-Type': 'application/json'}
+        mock_resp.text = '\nnot-json'
+        mock_resp.json.side_effect = requests.exceptions.JSONDecodeError(
+            'Expecting value', '\nnot-json', 1
+        )
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('invalid data', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_rate_limit_429_raises_friendly_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 429
+        mock_resp.headers = {'Content-Type': 'text/plain'}
+        mock_resp.text = 'Too Many Requests'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('rate limit', str(ctx.exception).lower())
+
+    @patch('routing.providers.requests.get')
+    def test_search_http_error_and_timeout(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 503
+        mock_resp.headers = {'Content-Type': 'text/html'}
+        mock_resp.text = 'Service Unavailable'
+        mock_get.return_value = mock_resp
+
+        with self.assertRaises(RoutingProviderError) as ctx:
+            self.provider.search('Chicago, IL')
+        self.assertIn('HTTP 503', str(ctx.exception))
+
+        mock_get.side_effect = requests.Timeout('timed out')
+        with self.assertRaises(RoutingProviderError) as ctx2:
+            self.provider.search('Chicago, IL')
+        self.assertIn('timed out', str(ctx2.exception).lower())
